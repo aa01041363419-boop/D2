@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2027 나의 종이 다이어리</title>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#efe6d2;--paper:#fffaf0;--ink:#4a3b2c;--line:#e3d6b8;--accent:#b5651d;--soft:#f6ecd5;--ring:#8a7a62;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2a241c;--paper:#3a3228;--ink:#f1e6cf;--line:#54483a;--accent:#e0a064;--soft:#463c30;--ring:#b8a98d}}
+:root[data-theme="dark"]{--bg:#2a241c;--paper:#3a3228;--ink:#f1e6cf;--line:#54483a;--accent:#e0a064;--soft:#463c30;--ring:#b8a98d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Gaegu','Nanum Pen Script','Malgun Gothic',sans-serif;font-size:20px}
+.book{max-width:520px;margin:0 auto;padding:14px 14px 40px 44px;position:relative}
+.book::before{content:"";position:absolute;left:12px;top:14px;bottom:30px;width:18px;
+background:radial-gradient(circle at 9px 9px,var(--ring) 0 5px,transparent 6px) 0 0/18px 34px repeat-y}
+.page{background:var(--paper);border-radius:6px 14px 14px 6px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.18);margin-bottom:16px}
+h1{font-size:28px;margin:0 0 10px;text-align:center}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.nav b{font-size:26px}
+button{font-family:inherit;font-size:20px;color:var(--ink);background:var(--soft);border:2px solid var(--line);border-radius:12px;min-height:48px;min-width:48px;padding:6px 14px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{text-align:center;font-weight:700;font-size:18px}
+.dow:first-child,.d.sun{color:#c0504d}
+.d{position:relative;min-height:52px;padding:2px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:19px}
+.d.empty{border:none;cursor:default}
+.d.sel{outline:3px solid var(--accent)}
+.d.today{background:var(--soft);font-weight:700}
+.dots{display:block;font-size:12px;line-height:12px;min-height:12px}
+.d i{position:absolute;left:4px;right:4px;bottom:3px;height:6px;border-radius:3px}
+.mood{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.mood button{width:48px;height:48px;border-radius:50%;padding:0;border:3px solid transparent}
+.mood button.on{border-color:var(--ink)}
+h2{font-size:24px;margin:10px 0 6px}
+textarea,input[type=text]{width:100%;font-family:inherit;font-size:21px;color:var(--ink);border:none;outline:none}
+textarea{min-height:230px;resize:vertical;background:repeating-linear-gradient(transparent 0 33px,var(--line) 33px 34px);line-height:34px;padding:0 4px}
+input[type=text]{background:var(--soft);border-radius:10px;padding:10px;margin-bottom:6px}
+.todo{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.todo input[type=checkbox]{width:28px;height:28px;accent-color:var(--accent);flex:none}
+.todo input[type=text]{margin:0}
+.todo input.done{text-decoration:line-through;opacity:.55}
+.note{font-size:16px;opacity:.7;text-align:center;margin:4px 0 0}
+</style>
+</head>
+<body>
+<div class="book">
+  <div class="page">
+    <h1>2027 나의 종이 다이어리</h1>
+    <div class="nav"><button id="prev" aria-label="이전 달">◀</button><b id="title"></b><button id="next" aria-label="다음 달">▶</button></div>
+    <div class="grid" id="cal"></div>
+  </div>
+  <div class="page" id="day">
+    <h2 id="dayTitle"></h2>
+    <div>오늘의 기분</div>
+    <div class="mood" id="mood"></div>
+    <h2>일기</h2>
+    <textarea id="diary" placeholder="오늘 하루를 적어보세요"></textarea>
+    <div id="sunday" hidden>
+      <h2>일요일 기록</h2>
+      <input type="text" id="pray" placeholder="기도순서">
+      <input type="text" id="kitchen" placeholder="주방봉사 명단">
+    </div>
+    <h2>오늘 할 일 (최대 3개)</h2>
+    <div id="todos"></div>
+    <p class="note">기록은 이 브라우저에 저장돼요.</p>
+  </div>
+</div>
+<script>
+var MOODS=[["#ffd6e0","기쁨"],["#fff1a8","행복"],["#c7f0d8","평온"],["#cfe3ff","우울"],["#e3d3f5","피곤"]];
+var DOW=["일","월","화","수","목","금","토"];
+var store={};
+try{store=JSON.parse(localStorage.getItem("diary2027")||"{}")}catch(e){store={}}
+function save(){try{localStorage.setItem("diary2027",JSON.stringify(store))}catch(e){}}
+function key(y,m,d){return y+"-"+(m+1)+"-"+d}
+function get(k){return store[k]||(store[k]={mood:-1,text:"",pray:"",kitchen:"",todos:[{t:"",c:false},{t:"",c:false},{t:"",c:false}]})}
+var now=new Date();
+var view={y:2027,m:(now.getFullYear()===2027?now.getMonth():0)};
+var sel={y:2027,m:view.m,d:(now.getFullYear()===2027?now.getDate():1)};
+var $=function(id){return document.getElementById(id)};
+
+function drawCal(){
+  $("title").textContent=view.y+"년 "+(view.m+1)+"월";
+  var h=DOW.map(function(n){return '<div class="dow">'+n+'</div>'}).join("");
+  var first=new Date(view.y,view.m,1).getDay(), len=new Date(view.y,view.m+1,0).getDate();
+  for(var i=0;i<first;i++)h+='<div class="d empty"></div>';
+  for(var d=1;d<=len;d++){
+    var k=key(view.y,view.m,d), r=store[k], cls="d";
+    var wd=(first+d-1)%7;
+    if(wd===0)cls+=" sun";
+    if(sel.y===view.y&&sel.m===view.m&&sel.d===d)cls+=" sel";
+    if(now.getFullYear()===view.y&&now.getMonth()===view.m&&now.getDate()===d)cls+=" today";
+    var dots="", bar="";
+    if(r){
+      var n=r.todos.filter(function(t){return t.t}).length;
+      var dn=r.todos.filter(function(t){return t.t&&t.c}).length;
+      if(n)dots=dn+"/"+n;
+      if(r.mood>=0)bar='<i style="background:'+MOODS[r.mood][0]+'"></i>';
+    }
+    h+='<button class="'+cls+'" data-d="'+d+'">'+d+'<span class="dots">'+dots+'</span>'+bar+'</button>';
+  }
+  $("cal").innerHTML=h;
+  Array.prototype.forEach.call($("cal").querySelectorAll("button[data-d]"),function(b){
+    b.onclick=function(){sel={y:view.y,m:view.m,d:+b.dataset.d};drawCal();drawDay();$("day").scrollIntoView({behavior:"smooth"})};
+  });
+}
+function drawDay(){
+  var k=key(sel.y,sel.m,sel.d), r=get(k);
+  var wd=new Date(sel.y,sel.m,sel.d).getDay();
+  $("dayTitle").textContent=sel.y+"년 "+(sel.m+1)+"월 "+sel.d+"일 ("+DOW[wd]+")";
+  $("mood").innerHTML=MOODS.map(function(m,i){return '<button style="background:'+m[0]+'" class="'+(r.mood===i?"on":"")+'" data-i="'+i+'" aria-label="'+m[1]+'"></button>'}).join("");
+  Array.prototype.forEach.call($("mood").querySelectorAll("button"),function(b){
+    b.onclick=function(){var i=+b.dataset.i;r.mood=(r.mood===i?-1:i);save();drawDay();drawCal()};
+  });
+  $("diary").value=r.text;
+  $("sunday").hidden=(wd!==0);
+  $("pray").value=r.pray;$("kitchen").value=r.kitchen;
+  var th="";
+  r.todos.forEach(function(t,i){
+    th+='<div class="todo"><input type="checkbox" data-i="'+i+'"'+(t.c?" checked":"")+' aria-label="완료"><input type="text" data-i="'+i+'" class="'+(t.c?"done":"")+'" placeholder="할 일 '+(i+1)+'"></div>';
+  });
+  $("todos").innerHTML=th;
+  Array.prototype.forEach.call($("todos").querySelectorAll("input[type=text]"),function(inp){
+    inp.value=r.todos[+inp.dataset.i].t;
+    inp.oninput=function(){r.todos[+inp.dataset.i].t=inp.value;save();drawCal()};
+  });
+  Array.prototype.forEach.call($("todos").querySelectorAll("input[type=checkbox]"),function(cb){
+    cb.onchange=function(){var i=+cb.dataset.i;r.todos[i].c=cb.checked;save();drawDay();drawCal()};
+  });
+}
+function cur(){return get(key(sel.y,sel.m,sel.d))}
+$("diary").oninput=function(){cur().text=this.value;save()};
+$("pray").oninput=function(){cur().pray=this.value;save()};
+$("kitchen").oninput=function(){cur().kitchen=this.value;save()};
+$("prev").onclick=function(){if(view.m>0){view.m--;drawCal()}};
+$("next").onclick=function(){if(view.m<11){view.m++;drawCal()}};
+drawCal();drawDay();
+</script>
+</body>
+</html>
